@@ -200,6 +200,12 @@ abstract class sfDatabaseSessionStorage extends sfSessionStorage
         $newId = session_id();
         $this->sessionRead($newId);
 
+        // Reading a destroyed ID would recreate it and make it valid again.
+        // PHP keeps the current data in $_SESSION until the session is closed.
+        if ($destroy) {
+            return true;
+        }
+
         return $this->sessionWrite($newId, $this->sessionRead($currentId));
     }
 }
