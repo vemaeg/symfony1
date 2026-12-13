@@ -23,6 +23,7 @@ jobs:
           - "8.3"
           - "8.4"
           - "8.5"
+          - "8.6"
         memcached-version:
           - "1.6"
 
@@ -41,8 +42,8 @@ jobs:
         with:
           php-version: "${{ matrix.php-version }}"
           ini-file: development
-          extensions: apcu
-          ini-values: apc.enable_cli=1
+          extensions: apcu, mbstring, intl
+          ini-values: apc.enable_cli=1, log_errors=1, error_log=${{ runner.temp }}/symfony-php.log
 
       - name: Get composer cache directory
         id: composer-cache
@@ -63,3 +64,11 @@ jobs:
 
       - name: Run Tests
         run: php data/bin/symfony symfony:test --trace
+
+      - name: Summarize framework deprecations
+        if: always() && matrix.php-version == '8.6'
+        run: |
+          log="$RUNNER_TEMP/symfony-php.log"
+          if [ -f "$log" ]; then
+            awk -F 'PHP Deprecated: +' 'NF > 1 && !/\/vendor\// { print $2 }' "$log" | sort | uniq -c
+          fi
