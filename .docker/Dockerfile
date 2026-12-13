@@ -1,55 +1,27 @@
-ARG PHP_VERSION
+ARG PHP_VERSION=8.5
 FROM php:${PHP_VERSION}-cli
 
-RUN docker-php-ext-install pdo
-RUN docker-php-ext-install pdo_mysql
-
-# Install mbstring PHP extension
-#
 RUN set -eux; \
   apt-get update; \
-  apt-get install -y --no-upgrade --no-install-recommends \
-    libonig-dev \
-  ; \
-  \
-  apt-get clean; \
+  apt-get install -y --no-install-recommends libonig-dev libzip-dev zlib1g-dev; \
   rm -rf /var/lib/apt/lists/*; \
-  \
-  docker-php-ext-install mbstring
+  docker-php-ext-install -j4 pdo_mysql zip; \
+  if ! php -m | grep -qx mbstring; then docker-php-ext-install -j4 mbstring; fi
 
-# Install APCu PHP extension
-#
-ARG APCU_VERSION
+# The PHP 8.6 image no longer includes the pecl command.
+ARG APCU_VERSION=v5.1.28
+ARG MEMCACHE_VERSION=8.6
 RUN set -eux; \
-  \
-  test x"" = x"${APCU_VERSION}" || { \
-    pecl install apcu-${APCU_VERSION}; \
-    docker-php-ext-enable apcu; \
-    \
-    rm -r /tmp/pear; \
-  }
+  for package in "krakjoe/apcu/tar.gz/${APCU_VERSION}" "websupport-sk/pecl-memcache/tar.gz/${MEMCACHE_VERSION}"; do \
+    curl -fsSL "https://codeload.github.com/${package}" -o /tmp/ext.tgz; \
+    mkdir /tmp/ext; \
+    tar -xzf /tmp/ext.tgz -C /tmp/ext --strip-components=1; \
+    docker-php-ext-install -j4 /tmp/ext; \
+    rm -rf /tmp/ext /tmp/ext.tgz; \
+  done
 
-# Install memcache PHP extension
-#
-ARG MEMCACHE_VERSION
-RUN set -eux; \
-  buildDeps=' \
-    libzip-dev \
-  '; \
-  apt-get update; \
-  apt-get install -y --no-upgrade --no-install-recommends \
-    $buildDeps \
-  ; \
-  \
-  pecl install memcache-${MEMCACHE_VERSION}; \
-  docker-php-ext-enable memcache; \
-  \
-  apt-get purge -y --auto-remove -o APT::AutoRemove::RecommendsImportant=true \
-    $buildDeps \
-  ; \
-  apt-get clean; \
-  rm -rf /var/lib/apt/lists/*; \
-  rm -r /tmp/pear
+COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
+ENV COMPOSER_HOME=/tmp/composer
 
 # For consistent mime type file guesser
 RUN set -eux; \

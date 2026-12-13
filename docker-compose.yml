@@ -1,27 +1,13 @@
-version: '3.5'
-
 volumes:
   db_socket:
 
 services:
-  composer:
-    image: composer
-    working_dir: /app
-    volumes:
-      - .:/app
-    entrypoint:
-      - sh
-      - -c
-      - |
-        exec tail -f /dev/null
-
-  php74: &services_php74
+  php74:
     build:
       context: .docker
       args:
         PHP_VERSION: '7.4'
         MEMCACHE_VERSION: '4.0.5.2'
-        APCU_VERSION: '5.1.23'
     environment:
         MEMCACHED_HOST: memcached
     working_dir: /app
@@ -40,7 +26,7 @@ services:
               echo 'date.timezone = "UTC"'
               echo 'apc.enable_cli = on'
               echo 'apc.use_request_time = 0'
-            } | tee -a /usr/local/etc/php/php.ini
+            } > /usr/local/etc/php/conf.d/symfony.ini
 
             exec tail -f /dev/null
     depends_on:
@@ -48,32 +34,53 @@ services:
         - memcached
 
   php81:
-    <<: *services_php74
+    extends:
+      service: php74
     build:
       args:
         PHP_VERSION: '8.1'
-        MEMCACHE_VERSION: '8.0'
-        APCU_VERSION: '5.1.23'
+        MEMCACHE_VERSION: '8.6'
 
   php82:
-    <<: *services_php74
+    extends:
+      service: php81
     build:
       args:
         PHP_VERSION: '8.2'
-        MEMCACHE_VERSION: '8.0'
-        APCU_VERSION: '5.1.23'
 
   php83:
-    <<: *services_php74
+    extends:
+      service: php81
     build:
       args:
         PHP_VERSION: '8.3'
-        MEMCACHE_VERSION: '8.0'
-        APCU_VERSION: '5.1.23'
 
+  php84:
+    extends:
+      service: php81
+    build:
+      args:
+        PHP_VERSION: '8.4'
+
+  php85:
+    extends:
+      service: php81
+    build:
+      args:
+        PHP_VERSION: '8.5'
+
+  php86:
+    extends:
+      service: php81
+    build:
+      args:
+        PHP_VERSION: '8.6'
+        # 5.1.28 does not build against the final PHP 8.6 API.
+        APCU_VERSION: '5f76aa6322da038885e4eeb2b59f9708a4266206'
 
   db:
     image: mysql:5.5.62
+    platform: linux/amd64
     environment:
       - MYSQL_ALLOW_EMPTY_PASSWORD=yes
     volumes:
@@ -89,4 +96,4 @@ services:
         exec /usr/local/bin/docker-entrypoint.sh mysqld
 
   memcached:
-    image: memcached:1.6.13-alpine3.15
+    image: memcached:1.6.34-alpine

@@ -2,88 +2,46 @@
 #
 # [<php-version>] [<dependency-preference>] [<php-test-runtime>]
 #
-# <php-version>  example: php70
+# <php-version>  example: php86
 # <dependency-preference> One of highest (default), lowest
 #
 # Both arguments can be a space separated value.
 # Example: "lowest highest"
 #
 
-# Configuration
-#
-dependencyPreferences='highest'
-skipPHPVersions='php8'
-
 # Commands
 #
-dcexec="docker-compose exec -u `id -u`:`id -g`"
-installSubmodule='git submodule update --checkout --recursive --force'
-composerUpdate='composer update --prefer-dist --no-suggest --optimize-autoloader'
+dcexec="docker compose exec -T -u $(id -u):$(id -g)"
+composerUpdate='composer update --no-interaction --prefer-dist --optimize-autoloader'
 symfonyTestSuite='data/bin/symfony symfony:test --trace'
 
 # Parse arguments
 #
 phpVersions="${1-}"
-dependencyPreferences="${2-${dependencyPreferences}}"
+dependencyPreferences="${2-highest}"
 phpTestRuntime="${3-${symfonyTestSuite}}"
 
-script ()
-{
-  echo
-  echo
-  echo $0 ${1} ${2}
-  echo
-  ${dcexec} ${1} php data/bin/check_configuration.php
-  ${dcexec} ${1} php ${phpTestRuntime}
-}
+if [ -z "$phpVersions" ]; then
+  phpVersions=$(docker compose config --services | grep '^php[0-9]' | sort)
+fi
 
-scriptAll ()
-{
-  for dependencyPreference in ${dependencyPreferences}
+git submodule update --init --recursive
+docker compose up -d --build ${phpVersions}
+
+for dependencyPreference in ${dependencyPreferences}
+do
+  case "$dependencyPreference" in
+    highest) preference='' ;;
+    lowest) preference='--prefer-lowest' ;;
+    *) echo "Unknown dependency preference: $dependencyPreference" >&2; exit 1 ;;
+  esac
+
+  for phpVersion in ${phpVersions}
   do
-    install_${dependencyPreference}
-
-    for phpVersion in ${phpVersions}
-    do
-      script ${phpVersion} ${dependencyPreference}
-    done
+    echo "$0 $phpVersion $dependencyPreference"
+    # Resolve dependencies on the PHP version used to run the tests.
+    ${dcexec} "$phpVersion" ${composerUpdate} ${preference}
+    ${dcexec} "$phpVersion" php data/bin/check_configuration.php
+    ${dcexec} "$phpVersion" php ${phpTestRuntime}
   done
-}
-
-fetchAllPHPVersions ()
-{
-  docker-compose 2>/dev/null ps --services --filter status=running \
-    | grep php \
-    | sort \
-    | grep -v ${skipPHPVersions}
-}
-
-install_highest ()
-{
-  ${installSubmodule} --remote
-  ${dcexec} composer ${composerUpdate}
-}
-
-install_lowest ()
-{
-  reset_submodules
-
-  ${installSubmodule}
-  ${dcexec} composer ${composerUpdate} --prefer-lowest
-}
-
-reset_submodules ()
-{
-  git submodule deinit --force --quiet -- .
-
-  git submodule init
-}
-
-echo '+ docker-compose build'
-docker-compose up -d --build --remove-orphans > /dev/null
-
-test x"" != x"${phpVersions}" || {
-  phpVersions=`fetchAllPHPVersions`
-}
-
-scriptAll
+done
