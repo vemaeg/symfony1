@@ -10,7 +10,7 @@
 
 require_once __DIR__.'/../../bootstrap/unit.php';
 
-$t = new lime_test(109);
+$t = new lime_test(111);
 
 class myRequest extends sfWebRequest
 {
@@ -333,6 +333,13 @@ $_SERVER['CONTENT_TYPE'] = 'application/x-www-form-urlencoded';
 $request = new myRequest($dispatcher, [], [], ['content_custom_only_for_test' => 'first=value']);
 $t->is($request->getPostParameter('first'), 'value', '->getMethod() set POST parameters from parsed content if content type is "application/x-www-form-urlencoded" and the method is PUT');
 unset($_POST['first'], $_SERVER['CONTENT_TYPE']);
+
+$_SERVER['REQUEST_METHOD'] = 'PATCH';
+$_SERVER['CONTENT_TYPE'] = 'application/x-www-form-urlencoded';
+$request = new myRequest($dispatcher, [], [], ['content_custom_only_for_test' => "first=a%00b\0&second=value"]);
+$t->is($request->getPostParameter('first'), "a\0b", '->initialize() preserves encoded NULs in form values');
+$t->is($request->getPostParameter('second'), null, '->initialize() stops parsing form data at a literal NUL');
+unset($_SERVER['CONTENT_TYPE']);
 
 $_SERVER['REQUEST_METHOD'] = 'DELETE';
 $request = new myRequest($dispatcher);
