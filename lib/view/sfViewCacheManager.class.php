@@ -796,7 +796,7 @@ class sfViewCacheManager
 
         if ($getParameters = $this->request->getGetParameters()) {
             $cacheKey .= false === strpos((string) $cacheKey, '?') ? '?' : '&';
-            $cacheKey .= http_build_query($getParameters, '', '&');
+            $cacheKey .= http_build_query(sfToolkit::normalizeQueryParameters($getParameters), '', '&');
         }
 
         return $cacheKey;

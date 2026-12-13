@@ -10,7 +10,7 @@
 
 require_once __DIR__.'/../../bootstrap/unit.php';
 
-$t = new lime_test(65);
+$t = new lime_test(66);
 
 // ->matchesUrl()
 $t->diag('->matchesUrl()');
@@ -146,6 +146,14 @@ catch (Exception $e)
 */
 $route = new sfRoute('/:foo');
 $t->is($route->generate(['foo' => 'bar', 'bar' => 'foo']), '/bar?bar=foo', '->generate() generates extra parameters as a query string');
+$filter = new class {
+    public $name = 'a b';
+    public $parent;
+    private $hidden = 'private';
+};
+$filter->parent = $filter;
+$expected = http_build_query(['filters' => [['name' => 'a b'], ['name' => 'a b']]]);
+$t->is($route->generate(['foo' => 'bar', 'filters' => [$filter, $filter]]), '/bar?'.$expected, '->generate() includes public object properties in nested parameters and skips cycles');
 
 $route = new sfRoute('/:foo', [], [], ['extra_parameters_as_query_string' => false]);
 $t->is($route->generate(['foo' => 'bar', 'bar' => 'foo']), '/bar', '->generate() ignores extra parameters if extra_parameters_as_query_string is false');

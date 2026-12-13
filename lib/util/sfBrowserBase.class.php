@@ -808,7 +808,7 @@ abstract class sfBrowserBase
             return [$url, $method, $arguments];
         }
 
-        $queryString = is_array($arguments) ? http_build_query($arguments, '', '&') : '';
+        $queryString = is_array($arguments) ? http_build_query(sfToolkit::normalizeQueryParameters($arguments), '', '&') : '';
         $sep = false === strpos($url, '?') ? '?' : '&';
 
         return [$url.($queryString ? $sep.$queryString : ''), 'get', []];

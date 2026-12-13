@@ -29,6 +29,39 @@ class sfToolkit
     }
 
     /**
+     * PHP 8.6 deprecates the implicit conversion of objects in http_build_query().
+     * Keep native enum handling and omit cycles, but allow repeated siblings.
+     */
+    public static function normalizeQueryParameters(array $parameters, array $parents = [])
+    {
+        if (PHP_VERSION_ID < 80600) {
+            return $parameters;
+        }
+
+        $result = [];
+        foreach ($parameters as $key => $value) {
+            if (is_object($value) && !$value instanceof UnitEnum) {
+                $id = spl_object_id($value);
+                $value = get_object_vars($value);
+            } elseif (is_array($value)) {
+                $reference = ReflectionReference::fromArrayElement($parameters, $key);
+                $id = $reference ? $reference->getId() : null;
+            } else {
+                $result[$key] = $value;
+                continue;
+            }
+
+            if (null === $id) {
+                $result[$key] = self::normalizeQueryParameters($value, $parents);
+            } elseif (!isset($parents[$id])) {
+                $result[$key] = self::normalizeQueryParameters($value, $parents + [$id => true]);
+            }
+        }
+
+        return $result;
+    }
+
+    /**
      * Extract the class or interface name from filename.
      *
      * @param string $filename a filename
