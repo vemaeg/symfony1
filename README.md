@@ -11,7 +11,7 @@ All the enhancements and BC breaks are listed in the [WHATS_NEW](https://github.
 
 - [DIC](https://github.com/FriendsOfSymfony1/symfony1/wiki/ServiceContainer)
 - Composer support
-- PHP 8.5 support
+- PHP 8.6 support
 - performance boost
 - new widgets & validators
 - some tickets fixed from the symfony trac
@@ -34,7 +34,9 @@ It runs on *nix and Windows platforms*.
 Requirements
 ------------
 
-PHP 7.4 and up. See prerequisites on https://symfony.com/legacy/doc/getting-started/1_4/en/02-Prerequisites
+PHP 7.4 or PHP 8.1–8.6 with `mbstring`. On PHP 8.6, install `intl` for
+locale-aware sorting of country, currency and language names. See [UPGRADE.md](UPGRADE.md)
+for the new session defaults.
 
 Installation
 ------------
@@ -60,29 +62,29 @@ Tests
 
 ### Prerequisites
 
-  * docker-engine version 17.12.0+
-  * docker-compose version 1.20.0+
+  * Docker with Docker Compose v2 or later
+  * Git for initializing the submodules
 
-### How to execute all tests on all supported PHP versions and dependencies?
+### How to execute all tests on all supported PHP versions?
 
     test/bin/test
 
-### For PHP 7.3 and for lowest dependencies versions?
+### For PHP 8.6 with the lowest supported dependency versions?
 
-    test/bin/test php73 lowest
+    test/bin/test php86 lowest
 
-### For PHP 7.3 and for highest dependencies versions?
+### For PHP 8.6 with the latest compatible dependencies (default)?
 
-    test/bin/test php73 highest
+    test/bin/test php86 highest
 
 ### For executing a dedicated test file?
 
-    test/bin/test php73 highest test/unit/cache/sfAPCCacheTest.php
+    test/bin/test php86 highest test/unit/cache/sfAPCuCacheTest.php
 
 
 ### When you finish your work day, do not forget to clean up your desk
 
-    docker-compose down
+    docker compose down
 
 
 Documentation

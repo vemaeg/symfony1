@@ -1,3 +1,23 @@
+Upgrading to PHP 8.6
+====================
+
+PHP 8.6 enables `session.use_strict_mode` and `session.cookie_httponly` by
+default and sets `session.cookie_samesite` to `Lax`. `sfSessionStorage` inherits
+the PHP cookie defaults unless `session_cookie_httponly` or
+`session_cookie_samesite` is set in `factories.yml`. Review applications that
+read the session cookie from JavaScript or rely on cross-site POST requests.
+
+With strict mode enabled, database session storage replaces unknown session IDs
+instead of creating records for them. Custom `sfDatabaseSessionStorage`
+subclasses using a non-PDO backend must implement `sessionValidateId($id)` to
+check whether a record exists without creating it. Do not use `sessionRead()`
+for this check. Regenerating a session with `regenerate(true)` now leaves the
+old ID invalid.
+
+On PHP 8.6, `sfCultureInfo` uses the `intl` extension's `Collator` to order
+country, currency and language names. Without `intl` it uses binary string
+ordering. Both may differ from the previous system locale ordering.
+
 Information
 ===========
 
