@@ -11,7 +11,7 @@
 require_once __DIR__.'/../../bootstrap/unit.php';
 
 ob_start();
-$plan = 14;
+$plan = 18;
 $t = new lime_test($plan);
 
 if (!extension_loaded('SQLite') && !extension_loaded('pdo_SQLite')) {
@@ -26,9 +26,23 @@ $connection = $database->getConnection();
 $connection->exec('CREATE TABLE session (sess_id, sess_data, sess_time)');
 
 ini_set('session.use_cookies', 0);
-$session_id = '1';
+ini_set('session.use_strict_mode', 1);
+ini_set('session.lazy_write', 1);
 
-$storage = new sfPDOSessionStorage(['db_table' => 'session', 'session_id' => $session_id, 'database' => $database]);
+$options = ['db_table' => 'session', 'database' => $database, 'auto_shutdown' => false];
+$storage = new sfPDOSessionStorage(['session_id' => 'unknown'] + $options);
+$session_id = session_id();
+$t->ok('' !== $session_id && 'unknown' !== $session_id, 'Strict mode replaces an unknown session ID');
+$t->is($connection->query("SELECT COUNT(*) FROM session WHERE sess_id = 'unknown'")->fetchColumn(), 0, 'Validating an unknown ID does not create a record');
+$storage->shutdown();
+
+$connection->exec('UPDATE session SET sess_time = 0');
+$storage = new sfPDOSessionStorage(['session_id' => $session_id] + $options);
+$t->is(session_id(), $session_id, 'Strict mode accepts an existing session with empty data');
+$storage->shutdown();
+$t->ok($connection->query('SELECT sess_time FROM session')->fetchColumn() > 0, 'Closing an unchanged session refreshes its timestamp');
+
+$storage = new sfPDOSessionStorage(['session_id' => $session_id] + $options);
 $t->ok($storage instanceof sfStorage, 'sfPDOSessionStorage is an instance of sfStorage');
 $t->ok($storage instanceof sfDatabaseSessionStorage, 'sfPDOSessionStorage is an instance of sfDatabaseSessionStorage');
 

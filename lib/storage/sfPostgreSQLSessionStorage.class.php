@@ -73,6 +73,14 @@ class sfPostgreSQLSessionStorage extends sfDatabaseSessionStorage
         return true;
     }
 
+    public function sessionValidateId($id)
+    {
+        $sql = 'SELECT 1 FROM '.$this->options['db_table'].' WHERE '.$this->options['db_id_col'].' = $1';
+        $result = pg_query_params($this->db, $sql, [$id]);
+
+        return $result && 1 == pg_num_rows($result);
+    }
+
     /**
      * Reads a session.
      *

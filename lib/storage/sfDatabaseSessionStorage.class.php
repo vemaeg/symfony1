@@ -140,6 +140,24 @@ abstract class sfDatabaseSessionStorage extends sfSessionStorage
     abstract public function sessionGC($lifetime);
 
     /**
+     * Check for an existing session without calling sessionRead(), which
+     * creates missing records. Non-PDO backends must override this method.
+     */
+    public function sessionValidateId($id)
+    {
+        $sql = 'SELECT 1 FROM '.$this->options['db_table'].' WHERE '.$this->options['db_id_col'].' = ?';
+
+        try {
+            $stmt = $this->db->prepare($sql);
+            $stmt->execute([$id]);
+
+            return false !== $stmt->fetchColumn();
+        } catch (PDOException $e) {
+            throw new sfDatabaseException('Cannot validate session ID: '.$e->getMessage(), 0, $e);
+        }
+    }
+
+    /**
      * Reads a session.
      *
      * @param string $id A session ID
@@ -196,7 +214,7 @@ abstract class sfDatabaseSessionStorage extends sfSessionStorage
  * implement the interface itself: sfSessionStorage already defines read()/write()
  * for symfony's attribute storage ($_SESSION[$key]), which collide with the
  * interface's read()/write() save-handler methods. The adapter delegates to the
- * storage's sessionOpen/sessionClose/sessionRead/sessionWrite/sessionDestroy/sessionGC.
+ * storage's session methods. PHP 8.6 also expects create_sid() and validateId().
  *
  * The save-handler methods are intentionally left untyped with #[\ReturnTypeWillChange]:
  * the library still supports PHP 7.4, where the internal SessionHandlerInterface has
@@ -208,13 +226,29 @@ abstract class sfDatabaseSessionStorage extends sfSessionStorage
  * Defined in this file (not its own) so it is always available wherever the core
  * autoloader has loaded sfDatabaseSessionStorage; it is only referenced from above.
  */
-class sfDatabaseSessionHandler implements SessionHandlerInterface
+class sfDatabaseSessionHandler implements SessionHandlerInterface, SessionIdInterface, SessionUpdateTimestampHandlerInterface
 {
     private sfDatabaseSessionStorage $storage;
 
     public function __construct(sfDatabaseSessionStorage $storage)
     {
         $this->storage = $storage;
+    }
+
+    public function create_sid(): string
+    {
+        return session_create_id();
+    }
+
+    public function validateId($id): bool
+    {
+        return $this->storage->sessionValidateId($id);
+    }
+
+    public function updateTimestamp($id, $data): bool
+    {
+        // Keep the existing write behavior for unchanged and empty sessions.
+        return $this->storage->sessionWrite($id, $data);
     }
 
     #[\ReturnTypeWillChange]

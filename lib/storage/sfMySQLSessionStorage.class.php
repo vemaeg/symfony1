@@ -75,6 +75,14 @@ class sfMySQLSessionStorage extends sfDatabaseSessionStorage
         return true;
     }
 
+    public function sessionValidateId($id)
+    {
+        $sql = sprintf("SELECT 1 FROM %s WHERE %s = '%s'", $this->options['db_table'], $this->options['db_id_col'], $this->db_escape($id));
+        $result = $this->db_query($sql);
+
+        return $result && 1 == $this->db_num_rows($result);
+    }
+
     /**
      * Reads a session.
      *
